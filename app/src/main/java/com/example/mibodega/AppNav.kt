@@ -2,6 +2,7 @@ package com.example.mibodega
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
@@ -61,7 +63,11 @@ fun AppNav() {
                             popUpTo(Rutas.LOGIN) { inclusive = true }
                         }
                     },
-                    onVolver = { nav.navigate(Rutas.REGISTRO) { popUpTo(Rutas.LOGIN) { inclusive = true } } }
+                    onVolver = {
+                        nav.navigate(Rutas.REGISTRO) {
+                            popUpTo(Rutas.LOGIN) { inclusive = true }
+                        }
+                    }
                 )
             }
             composable(Rutas.REGISTRO) {
@@ -179,9 +185,9 @@ private fun BuscarCodigoScreen(
     onVolver: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    androidx.compose.foundation.layout.Column(
+    Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Buscar producto", style = MaterialTheme.typography.headlineMedium)
         Text("Introduce el código de barras o QR del producto. La lectura con cámara aún no está implementada.")
