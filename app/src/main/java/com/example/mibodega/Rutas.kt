@@ -7,5 +7,6 @@ object Rutas {
     const val ESCANEAR = "escanear"
     const val PRODUCTOS = "productos"
     const val REGISTRAR = "registrar"
+    const val REGISTRAR_PATRON = "registrar?codigo={codigo}"
     const val DETALLE = "detalle"
 }
