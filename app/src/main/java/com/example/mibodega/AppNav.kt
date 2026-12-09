@@ -77,7 +77,11 @@ fun AppNav() {
                             popUpTo(Rutas.REGISTRO) { inclusive = true }
                         }
                     },
-                    onIrLogin = { nav.popBackStack() }
+                    onIrLogin = {
+                        nav.navigate(Rutas.LOGIN) {
+                            popUpTo(Rutas.REGISTRO) { inclusive = true }
+                        }
+                    }
                 )
             }
             composable(Rutas.INICIO) {
