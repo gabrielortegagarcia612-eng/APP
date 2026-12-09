@@ -2,7 +2,6 @@ package com.example.mibodega
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -64,12 +63,12 @@ fun DetalleScreen(id: String, onVolver: () -> Unit) {
                     onClick = {
                         val newCount = item.cantidad - 1
                         saving = true
-                        ProductosRepositorio.actualizarCantidad(item.id, newCount) {
-                            error = it
-                            saving = false
-                        }
-                        product = item.copy(cantidad = newCount)
-                        saving = false
+                        error = null
+                        ProductosRepositorio.actualizarCantidad(
+                            item.id, newCount,
+                            onOk = { product = item.copy(cantidad = newCount); saving = false },
+                            onError = { error = it; saving = false }
+                        )
                     }
                 ) { Icon(Icons.Outlined.Remove, contentDescription = "Restar uno") }
                 Text(
@@ -83,18 +82,20 @@ fun DetalleScreen(id: String, onVolver: () -> Unit) {
                     onClick = {
                         val newCount = item.cantidad + 1
                         saving = true
-                        ProductosRepositorio.actualizarCantidad(item.id, newCount) {
-                            error = it
-                            saving = false
-                        }
-                        product = item.copy(cantidad = newCount)
-                        saving = false
+                        error = null
+                        ProductosRepositorio.actualizarCantidad(
+                            item.id, newCount,
+                            onOk = { product = item.copy(cantidad = newCount); saving = false },
+                            onError = { error = it; saving = false }
+                        )
                     }
                 ) { Icon(Icons.Outlined.Add, contentDescription = "Sumar uno") }
             }
+            if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
             OutlinedButton(
                 onClick = { confirmDelete = true },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = !saving,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) {
                 Icon(Icons.Outlined.Delete, contentDescription = null)
@@ -109,7 +110,12 @@ fun DetalleScreen(id: String, onVolver: () -> Unit) {
                     confirmButton = {
                         TextButton(onClick = {
                             confirmDelete = false
-                            ProductosRepositorio.eliminar(item.id, onVolver) { error = it }
+                            saving = true
+                            ProductosRepositorio.eliminar(
+                                item.id,
+                                onOk = onVolver,
+                                onError = { error = it; saving = false }
+                            )
                         }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
                     },
                     dismissButton = {
