@@ -92,9 +92,11 @@ fun AppNav() {
                 )
             }
             composable(Rutas.ESCANEAR) {
-                BuscarCodigoScreen(
-                    onBuscar = ::buscarCodigo,
-                    onRegistrarManual = { nav.navigate(Rutas.REGISTRAR) },
+                EscanerScreen(
+                    onCodigo = ::buscarCodigo,
+                    onVolver = { nav.popBackStack() }
+                )
+            },
                     onVolver = { nav.popBackStack() }
                 )
             }
@@ -178,34 +180,3 @@ private fun BottomBar(nav: NavController, currentRoute: String?) {
     }
 }
 
-@Composable
-private fun BuscarCodigoScreen(
-    onBuscar: (String) -> Unit,
-    onRegistrarManual: () -> Unit,
-    onVolver: () -> Unit
-) {
-    var code by remember { mutableStateOf("") }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Buscar producto", style = MaterialTheme.typography.headlineMedium)
-        Text("Introduce el código de barras o QR del producto. La lectura con cámara aún no está implementada.")
-        OutlinedTextField(
-            value = code,
-            onValueChange = { code = it.trimStart() },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Código del producto") },
-            singleLine = true
-        )
-        Button(
-            onClick = { onBuscar(code.trim()) },
-            enabled = code.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Buscar") }
-        OutlinedButton(onClick = onRegistrarManual, modifier = Modifier.fillMaxWidth()) {
-            Text("Registrar sin código leído")
-        }
-        TextButton(onClick = onVolver) { Text("Volver") }
-    }
-}
