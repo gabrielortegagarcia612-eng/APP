@@ -96,9 +96,6 @@ fun AppNav() {
                     onCodigo = ::buscarCodigo,
                     onVolver = { nav.popBackStack() }
                 )
-            },
-                    onVolver = { nav.popBackStack() }
-                )
             }
             composable(Rutas.PRODUCTOS) {
                 val products = remember { mutableStateListOf<Producto>() }
