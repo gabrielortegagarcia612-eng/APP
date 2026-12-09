@@ -1,8 +1,5 @@
 package com.example.mibodega
 
-package com.example.mibodega
-GIT INIT
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,97 +13,108 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
 fun DetalleScreen(id: String, onVolver: () -> Unit) {
-    var producto by remember { mutableStateOf<Producto?>(null) }
-    var cargando by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var confirmarBorrado by remember { mutableStateOf(false) }
+    var product by remember(id) { mutableStateOf<Producto?>(null) }
+    var loading by remember(id) { mutableStateOf(true) }
+    var error by remember(id) { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(id) {
-        ProductosRepositorio.obtener(id,
-            onResultado = { producto = it; cargando = false; if (it == null) error = "El producto ya no existe" },
-            onError = { error = it; cargando = false }
+        ProductosRepositorio.obtener(
+            id,
+            onResultado = {
+                product = it
+                loading = false
+                if (it == null) error = "El producto no existe o ya fue eliminado."
+            },
+            onError = { error = it; loading = false }
         )
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onVolver) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver") }
-            Text("Detalle del producto", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver")
+            }
+            Text("Detalle del producto", fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
-        if (cargando) CircularProgressIndicator()
+        if (loading) CircularProgressIndicator()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        producto?.let { p ->
-            val imagen = remember(p.foto) { Imagenes.base64ABitmap(p.foto) }
-            if (imagen != null) {
-                Image(
-                    imagen, "Foto del producto",
-                    Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                MiniaturaProducto("", 96)
-            }
-            Text(p.nombre, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Código ${p.codigo}", color = MaterialTheme.colorScheme.onBackground.copy(alpha = .7f))
-            if (p.descripcion.isNotBlank()) Text(p.descripcion)
-
-            Spacer(Modifier.height(8.dp))
+        product?.let { item ->
+            Text(item.nombre, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Código: ${item.codigo}")
             Text("Cantidad en bodega", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 FilledTonalIconButton(
-                    enabled = p.cantidad > 0,
+                    enabled = item.cantidad > 0 && !saving,
                     onClick = {
-                        val nueva = p.cantidad - 1
-                        producto = p.copy(cantidad = nueva)
-                        ProductosRepositorio.actualizarCantidad(p.id, nueva) { error = it }
+                        val newCount = item.cantidad - 1
+                        saving = true
+                        ProductosRepositorio.actualizarCantidad(item.id, newCount) {
+                            error = it
+                            saving = false
+                        }
+                        product = item.copy(cantidad = newCount)
+                        saving = false
                     }
-                ) { Icon(Icons.Outlined.Remove, "Restar uno") }
-                Text("${p.cantidad}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                ) { Icon(Icons.Outlined.Remove, contentDescription = "Restar uno") }
+                Text(
+                    item.cantidad.toString(),
+                    modifier = Modifier.padding(horizontal = 28.dp),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 FilledTonalIconButton(
-                    enabled = p.cantidad < 1_000_000,
+                    enabled = item.cantidad < 1_000_000 && !saving,
                     onClick = {
-                        val nueva = p.cantidad + 1
-                        producto = p.copy(cantidad = nueva)
-                        ProductosRepositorio.actualizarCantidad(p.id, nueva) { error = it }
+                        val newCount = item.cantidad + 1
+                        saving = true
+                        ProductosRepositorio.actualizarCantidad(item.id, newCount) {
+                            error = it
+                            saving = false
+                        }
+                        product = item.copy(cantidad = newCount)
+                        saving = false
                     }
-                ) { Icon(Icons.Outlined.Add, "Sumar uno") }
+                ) { Icon(Icons.Outlined.Add, contentDescription = "Sumar uno") }
             }
-
-            Spacer(Modifier.height(8.dp))
             OutlinedButton(
-                onClick = { confirmarBorrado = true },
-                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+                onClick = { confirmDelete = true },
+                modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) {
-                Icon(Icons.Outlined.Delete, null)
+                Icon(Icons.Outlined.Delete, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Eliminar producto", fontWeight = FontWeight.Bold)
+                Text("Eliminar producto")
             }
-
-            if (confirmarBorrado) {
+            if (confirmDelete) {
                 AlertDialog(
-                    onDismissRequest = { confirmarBorrado = false },
+                    onDismissRequest = { confirmDelete = false },
                     title = { Text("¿Eliminar producto?") },
-                    text = { Text("Se borrará \"${p.nombre}\". Esta acción no se puede deshacer.") },
+                    text = { Text("Se eliminará \"${item.nombre}\" de tu inventario.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            confirmarBorrado = false
-                            ProductosRepositorio.eliminar(p.id, onOk = onVolver, onError = { error = it })
+                            confirmDelete = false
+                            ProductosRepositorio.eliminar(item.id, onVolver) { error = it }
                         }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
                     },
-                    dismissButton = { TextButton(onClick = { confirmarBorrado = false }) { Text("Cancelar") } }
+                    dismissButton = {
+                        TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") }
+                    }
                 )
             }
         }
