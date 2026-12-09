@@ -29,7 +29,7 @@ object AuthRepositorio {
                     ?: return@addOnSuccessListener onError("No se pudo crear la cuenta")
                 // Se guarda SOLO nombre, correo y tipo. Nunca la contraseña.
                 db.collection("usuarios").document(uid)
-                    .set(mapOf("tipo" to tipo, "nombre" to nombre, "correo" to correo))
+                    .set(mapOf("tipo" to tipo, "nombre" to nombre, "correo" to (resultado.user?.email ?: correo)))
                     .addOnSuccessListener { onOk() }
                     .addOnFailureListener { e ->
                         // Si no se pudo guardar el perfil, se borra la cuenta para no dejarla a medias
