@@ -2,7 +2,6 @@ package com.example.mibodega
 
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
@@ -10,7 +9,6 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -19,62 +17,68 @@ import androidx.navigation.navArgument
 
 @Composable
 fun AppNav() {
-    val ctx = LocalContext.current
+    val context = LocalContext.current
     val nav = rememberNavController()
-    val ruta = nav.currentBackStackEntryAsState().value?.destination?.route
-    val conBarra = ruta in listOf(Rutas.INICIO, Rutas.ESCANEAR, Rutas.PRODUCTOS)
+    val backStack by nav.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val showBar = currentRoute in listOf(Rutas.INICIO, Rutas.PRODUCTOS, Rutas.ESCANEAR)
 
-    // Si la sesión se pierde, vuelve a Crear cuenta y borra el historial
-    DisposableEffect(Unit) {
-        var habiaSesion = AuthRepositorio.haySesion()
-        val escucha = AuthRepositorio.alCambiarSesion { hay ->
-            if (habiaSesion && !hay) {
-                nav.navigate(Rutas.REGISTRO) { popUpTo(nav.graph.id) { inclusive = true } }
+    DisposableEffect(nav) {
+        var hadSession = AuthRepositorio.haySesion()
+        val listener = AuthRepositorio.alCambiarSesion { hasSession ->
+            if (hadSession && !hasSession) {
+                nav.navigate(Rutas.LOGIN) {
+                    popUpTo(nav.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
             }
-            habiaSesion = hay
+            hadSession = hasSession
         }
-        onDispose { AuthRepositorio.dejarDeEscuchar(escucha) }
+        onDispose { AuthRepositorio.dejarDeEscuchar(listener) }
     }
 
-    // Un código leído (cámara) o escrito: si el producto existe se abre; si no, se registra
-    fun procesarCodigo(codigo: String) {
+    fun buscarCodigo(code: String) {
         ProductosRepositorio.buscarPorCodigo(
-            codigo,
-            onResultado = { p ->
-                if (p != null) nav.navigate("${Rutas.DETALLE}/${p.id}")
-                else nav.navigate("${Rutas.REGISTRAR}?codigo=${Uri.encode(codigo)}")
+            code,
+            onResultado = { product ->
+                if (product != null) nav.navigate("${Rutas.DETALLE}/${product.id}")
+                else nav.navigate("${Rutas.REGISTRAR}?codigo=${Uri.encode(code)}")
             },
-            onError = { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }
+            onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
         )
     }
 
-    Scaffold(bottomBar = { if (conBarra) BarraInferior(nav, ruta) }) { padding ->
+    Scaffold(bottomBar = { if (showBar) BottomBar(nav, currentRoute) }) { padding ->
         NavHost(
             navController = nav,
-            startDestination = if (AuthRepositorio.haySesion()) Rutas.INICIO else Rutas.REGISTRO,
+            startDestination = if (AuthRepositorio.haySesion()) Rutas.INICIO else Rutas.LOGIN,
             modifier = Modifier.padding(padding)
         ) {
-            composable(Rutas.REGISTRO) {
-                RegistroScreen(
-                    onCrear = {
-                        nav.navigate(Rutas.INICIO) { popUpTo(Rutas.REGISTRO) { inclusive = true } }
-                    },
-                    onIrLogin = { nav.navigate(Rutas.LOGIN) }
-                )
-            }
             composable(Rutas.LOGIN) {
                 LoginScreen(
                     onEntrar = {
-                        nav.navigate(Rutas.INICIO) { popUpTo(Rutas.REGISTRO) { inclusive = true } }
+                        nav.navigate(Rutas.INICIO) {
+                            popUpTo(Rutas.LOGIN) { inclusive = true }
+                        }
                     },
-                    onVolver = { nav.popBackStack() }
+                    onVolver = { nav.navigate(Rutas.REGISTRO) { popUpTo(Rutas.LOGIN) { inclusive = true } } }
+                )
+            }
+            composable(Rutas.REGISTRO) {
+                RegistroScreen(
+                    onCrear = {
+                        nav.navigate(Rutas.INICIO) {
+                            popUpTo(Rutas.REGISTRO) { inclusive = true }
+                        }
+                    },
+                    onIrLogin = { nav.popBackStack() }
                 )
             }
             composable(Rutas.INICIO) {
-                var nombre by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) { AuthRepositorio.nombreUsuario { nombre = it } }
+                var name by remember { mutableStateOf("") }
+                LaunchedEffect(Unit) { AuthRepositorio.nombreUsuario { name = it } }
                 InicioScreen(
-                    nombre = nombre,
+                    nombre = name.ifBlank { "usuario" },
                     onEscanear = { nav.navigate(Rutas.ESCANEAR) },
                     onProductos = { nav.navigate(Rutas.PRODUCTOS) },
                     onRegistrar = { nav.navigate(Rutas.REGISTRAR) },
@@ -82,76 +86,60 @@ fun AppNav() {
                 )
             }
             composable(Rutas.ESCANEAR) {
-                EscanerScreen(
-                    onCodigo = { procesarCodigo(it) },
-                    onEscribir = { nav.navigate(Rutas.ESCRIBIR) },
-                    onFoto = { nav.navigate("${Rutas.REGISTRAR}?foto=true") }
-                )
-            }
-            // Escáner que regresa el código leído al formulario de registro
-            composable(Rutas.ESCANEAR_CODIGO) {
-                EscanerScreen(
-                    onCodigo = { codigo ->
-                        nav.previousBackStackEntry?.savedStateHandle?.set("codigo_escaneado", codigo)
-                        nav.popBackStack()
-                    },
+                BuscarCodigoScreen(
+                    onBuscar = ::buscarCodigo,
+                    onRegistrarManual = { nav.navigate(Rutas.REGISTRAR) },
                     onVolver = { nav.popBackStack() }
                 )
             }
-            composable(Rutas.ESCRIBIR) {
-                EscribirCodigoScreen(
-                    onBuscar = { procesarCodigo(it) },
-                    onVolverCamara = { nav.popBackStack() }
-                )
-            }
             composable(Rutas.PRODUCTOS) {
-                val lista = remember { mutableStateListOf<Producto>() }
+                val products = remember { mutableStateListOf<Producto>() }
                 var error by remember { mutableStateOf<String?>(null) }
                 DisposableEffect(Unit) {
-                    val registro = ProductosRepositorio.escuchar(
-                        onCambio = { nuevos ->
+                    val registration = ProductosRepositorio.escuchar(
+                        onCambio = { values ->
+                            products.clear()
+                            products.addAll(values)
                             error = null
-                            lista.clear()
-                            lista.addAll(nuevos)
                         },
                         onError = { error = it }
                     )
-                    onDispose { registro?.remove() }
+                    onDispose { registration?.remove() }
                 }
                 ProductosScreen(
-                    productos = lista,
+                    productos = products,
                     error = error,
                     onAbrir = { id -> nav.navigate("${Rutas.DETALLE}/$id") },
                     onRegistrar = { nav.navigate(Rutas.REGISTRAR) }
                 )
             }
             composable(
-                Rutas.REGISTRAR_PATRON,
+                route = Rutas.REGISTRAR_PATRON,
                 arguments = listOf(
-                    navArgument("codigo") { type = NavType.StringType; nullable = true; defaultValue = null },
-                    navArgument("foto") { type = NavType.BoolType; defaultValue = false }
+                    navArgument("codigo") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
                 )
-            ) { entrada ->
-                val devuelto by entrada.savedStateHandle
-                    .getStateFlow<String?>("codigo_escaneado", null).collectAsState()
+            ) { entry ->
                 RegistrarScreen(
-                    codigoInicial = entrada.arguments?.getString("codigo"),
-                    abrirCamara = entrada.arguments?.getBoolean("foto") ?: false,
-                    codigoEscaneado = devuelto,
-                    onCodigoUsado = { entrada.savedStateHandle["codigo_escaneado"] = null },
-                    onEscanearCodigo = { nav.navigate(Rutas.ESCANEAR_CODIGO) },
+                    codigoInicial = entry.arguments?.getString("codigo"),
                     onVolver = { nav.popBackStack() },
                     onGuardado = {
                         nav.navigate(Rutas.PRODUCTOS) {
-                            popUpTo(Rutas.INICIO) { saveState = true }
+                            popUpTo(Rutas.INICIO)
                             launchSingleTop = true
                         }
                     }
                 )
             }
-            composable("${Rutas.DETALLE}/{id}") { entrada ->
+            composable(
+                route = "${Rutas.DETALLE}/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType })
+            ) { entry ->
                 DetalleScreen(
-                    id = entrada.arguments?.getString("id") ?: "",
+                    id = entry.arguments?.getString("id").orEmpty(),
                     onVolver = { nav.popBackStack() }
                 )
             }
@@ -160,26 +148,58 @@ fun AppNav() {
 }
 
 @Composable
-private fun BarraInferior(nav: NavController, rutaActual: String?) {
+private fun BottomBar(nav: NavController, currentRoute: String?) {
     val items = listOf(
         Triple(Rutas.INICIO, "Inicio", Icons.Outlined.Home),
-        Triple(Rutas.ESCANEAR, "Escanear", Icons.Outlined.QrCodeScanner),
+        Triple(Rutas.ESCANEAR, "Buscar", Icons.Outlined.QrCodeScanner),
         Triple(Rutas.PRODUCTOS, "Productos", Icons.Outlined.Inventory2)
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        items.forEach { (ruta, texto, icono: ImageVector) ->
+    NavigationBar {
+        items.forEach { (route, label, icon) ->
             NavigationBarItem(
-                selected = rutaActual == ruta,
+                selected = currentRoute == route,
                 onClick = {
-                    nav.navigate(ruta) {
+                    nav.navigate(route) {
                         popUpTo(Rutas.INICIO) { saveState = true }
                         launchSingleTop = true
                         restoreState = true
                     }
                 },
-                icon = { Icon(icono, contentDescription = texto) },
-                label = { Text(texto) }
+                icon = { Icon(icon, contentDescription = label) },
+                label = { Text(label) }
             )
         }
+    }
+}
+
+@Composable
+private fun BuscarCodigoScreen(
+    onBuscar: (String) -> Unit,
+    onRegistrarManual: () -> Unit,
+    onVolver: () -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Buscar producto", style = MaterialTheme.typography.headlineMedium)
+        Text("Introduce el código de barras o QR del producto. La lectura con cámara aún no está implementada.")
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it.trimStart() },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Código del producto") },
+            singleLine = true
+        )
+        Button(
+            onClick = { onBuscar(code.trim()) },
+            enabled = code.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Buscar") }
+        OutlinedButton(onClick = onRegistrarManual, modifier = Modifier.fillMaxWidth()) {
+            Text("Registrar sin código leído")
+        }
+        TextButton(onClick = onVolver) { Text("Volver") }
     }
 }
